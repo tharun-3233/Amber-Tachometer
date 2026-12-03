@@ -82,11 +82,11 @@
         { id: "03", name: "UPPER OUTFLOW", x: 1005, y: 520, wheel: 3, setpoint: 121, active: true, strength: 2.2, lever: false, submerged: false, resin: 0 }
       ];
       drips = [
-        { x: 300, y: 91, startY: 91, target: 0, speed: 144, active: false, delay: 9, radius: 9 },
-        { x: 600, y: 91, startY: 91, target: 1, speed: 152, active: false, delay: 21, radius: 9 },
-        { x: 1005, y: 91, startY: 91, target: 2, speed: 148, active: false, delay: 34, radius: 9 },
-        { x: 300, y: 91, startY: 91, target: 0, speed: 150, active: false, delay: 49, radius: 9 },
-        { x: 600, y: 91, startY: 91, target: 1, speed: 146, active: false, delay: 60, radius: 9 }
+        { x: 300, y: 91, startY: 91, target: 0, speed: 144, active: false, fired: false, delay: 9, radius: 9 },
+        { x: 600, y: 91, startY: 91, target: 1, speed: 152, active: false, fired: false, delay: 21, radius: 9 },
+        { x: 1005, y: 91, startY: 91, target: 2, speed: 148, active: false, fired: false, delay: 34, radius: 9 },
+        { x: 300, y: 91, startY: 91, target: 0, speed: 150, active: false, fired: false, delay: 49, radius: 9 },
+        { x: 600, y: 91, startY: 91, target: 1, speed: 146, active: false, fired: false, delay: 60, radius: 9 }
       ];
     }
     state = "playing";
@@ -143,8 +143,9 @@
         });
       }
       drips.forEach((drip) => {
-        if (!drip.active && elapsed >= drip.delay) {
+        if (!drip.fired && elapsed >= drip.delay) {
           drip.active = true;
+          drip.fired = true;
           drip.y = drip.startY;
         }
         if (!drip.active) return;
