@@ -20,6 +20,76 @@
     water: "#398995"
   };
 
+  const TUTORIAL_PAGES = [
+    {
+      title: "WELCOME TO AMBER TACHOMETER",
+      paragraphs: [
+        "You are trapped inside ancient fossilized amber caverns filled with mysterious mechanical machinery.",
+        "Your mission is to control the amber tachometer mechanisms and keep the connected flywheels running safely.",
+        "Carefully control the shaft speeds, watch the RPM indicators, and prevent the flywheels from crossing their redline limits."
+      ],
+      scene: "welcome"
+    },
+    {
+      title: "HOW FLYWHEELS WORK",
+      paragraphs: [
+        "Flywheels are rotating mechanical wheels connected by shafts.",
+        "Each flywheel has a speed measured in RPM (Revolutions Per Minute).",
+        "When you change the speed of a connected shaft, the other flywheel may also change its speed. You must control the connected flywheels together."
+      ],
+      scene: "flywheels"
+    },
+    {
+      title: "CONTROL THE GOVERNORS",
+      paragraphs: [
+        "Governors help you control the speed of the mechanical shafts.",
+        "Increase the speed when necessary. Decrease the speed when a flywheel is becoming too fast.",
+        "Select the correct governor and carefully adjust the shaft speed. Your goal is to keep every flywheel below its redline limit."
+      ],
+      scene: "governors"
+    },
+    {
+      title: "DANGER: REDLINE LIMIT",
+      paragraphs: [
+        "Every flywheel has a maximum safe speed. The redline indicator shows the dangerous speed limit.",
+        "If a flywheel stays above its redline limit for too long, the mechanism will fail and the game will end.",
+        "Always watch the RPM indicators. Slow down the flywheels before they become dangerous."
+      ],
+      scene: "redline"
+    },
+    {
+      title: "THE CAVERN IS FLOODING",
+      paragraphs: [
+        "In Level 2, water gradually rises inside the amber cavern. Every ten seconds, the water level increases.",
+        "Lower control levers may become submerged and temporarily unavailable.",
+        "Plan ahead and use the remaining available controls to keep the flywheels stable."
+      ],
+      scene: "water"
+    },
+    {
+      title: "WATCH OUT FOR RESIN DRIPS",
+      paragraphs: [
+        "Hardening amber resin drips from the cavern ceiling in Level 2.",
+        "When resin covers a control, that control becomes temporarily unavailable.",
+        "Move quickly and use another available governor when necessary. Keep watching the flywheel speeds while avoiding the resin hazards."
+      ],
+      scene: "resin"
+    },
+    {
+      title: "LEARN THE CONTROLS",
+      scene: "controls"
+    },
+    {
+      title: "YOU ARE READY!",
+      paragraphs: [
+        "Control the governors. Keep the coupled flywheels below their redline limits. Watch the RPM indicators.",
+        "Stay alert as the water rises. Avoid hardening resin drips.",
+        "Complete both cavern levels and master the Amber Tachometer!"
+      ],
+      scene: "ready"
+    }
+  ];
+
   let state = "menu";
   let level = 1;
   let elapsed = 0;
@@ -38,7 +108,16 @@
   let shafts = [];
   let drips = [];
   let levelDuration = 0;
+  let tutorialPage = 0;
+  let tutorialTime = 0;
   let resizeObserver;
+
+  const openTutorial = () => {
+    tutorialPage = 0;
+    tutorialTime = 0;
+    hitAreas = [];
+    state = "tutorial";
+  };
 
   const makeLevel = (which) => {
     level = which;
@@ -455,7 +534,8 @@
       ctx.fillStyle = "rgba(49, 129, 146, .58)";
       ctx.fillRect(x - 99, y + 5, 198, 25);
     }
-    addHitArea(x - 101, y - 31, 202, 63, () => toggleGovernor(index));
+    addHitArea(x - 101, y - 31, 202, 63, () => { selectedGovernor = index; });
+    addHitArea(x - 94, y - 19, 42, 38, () => toggleGovernor(index));
   };
 
   const drawDrips = () => {
@@ -529,6 +609,253 @@
     addHitArea(x, y, w, h, action);
   };
 
+  const drawTutorialParagraphs = (paragraphs, x, y, maxWidth) => {
+    ctx.font = "500 14px Manrope, Segoe UI, sans-serif";
+    ctx.fillStyle = COLORS.muted;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    let lineY = y;
+    paragraphs.forEach((paragraph) => {
+      let line = "";
+      paragraph.split(/\s+/).forEach((word) => {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(candidate).width > maxWidth) {
+          ctx.fillText(line, x, lineY);
+          lineY += 23;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      });
+      if (line) {
+        ctx.fillText(line, x, lineY);
+        lineY += 23;
+      }
+      lineY += 13;
+    });
+  };
+
+  const drawTutorialWheel = (x, y, radius, rotation, rpm, redline, label) => {
+    drawWheel({
+      x,
+      y,
+      radius,
+      rotation,
+      rpm,
+      redline,
+      label
+    });
+  };
+
+  const drawTutorialShaft = (x1, y1, x2, y2) => {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#74502d";
+    ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = "rgba(248, 183, 85, .72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawTutorialMachine = (time, showRpmHighlight = false) => {
+    drawTutorialShaft(855, 341, 1005, 341);
+    drawTutorialWheel(830, 341, 46, time * 1.4, 112 + Math.sin(time) * 5, 175, "FLYWHEEL A");
+    drawTutorialWheel(1030, 341, 46, -time * 1.2, 119 + Math.sin(time + 1) * 5, 180, "FLYWHEEL B");
+    text("CONNECTED SHAFT", 930, 341, 8, COLORS.amberBright, 700, "center", '"DM Mono", Consolas, monospace');
+    roundedRect(800, 458, 260, 39, 7, "#261b12", "rgba(225, 164, 77, .35)");
+    text("RPM = REVOLUTIONS PER MINUTE", 930, 478, 9, COLORS.cream, 700, "center", '"DM Mono", Consolas, monospace');
+    if (showRpmHighlight) {
+      ctx.strokeStyle = COLORS.amberBright;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.ellipse(830, 437, 46, 34, 0, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(1030, 437, 46, 34, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      text("RPM INDICATORS", 930, 520, 9, COLORS.amberBright, 700, "center", '"DM Mono", Consolas, monospace');
+    }
+  };
+
+  const drawTutorialGovernor = (time) => {
+    drawTutorialWheel(930, 306, 47, time * 1.35, 122 + Math.sin(time * 1.5) * 18, 175, "GOVERNED FLYWHEEL");
+    roundedRect(823, 432, 215, 83, 9, "#261b12", "#a87539");
+    ctx.fillStyle = "#d99b47";
+    ctx.beginPath(); ctx.arc(857, 474, 16, 0, TAU); ctx.fill();
+    ctx.strokeStyle = "#ffe0a2";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    const angle = Math.sin(time * 1.5) * .68 - .5;
+    ctx.beginPath();
+    ctx.moveTo(857, 474);
+    ctx.lineTo(857 + Math.cos(angle) * 23, 474 + Math.sin(angle) * 23);
+    ctx.stroke();
+    text("GOVERNOR", 889, 461, 9, COLORS.amberBright, 800, "left", '"DM Mono", Consolas, monospace');
+    text(`${Math.round(122 + Math.sin(time * 1.5) * 18)} RPM SETPOINT`, 889, 484, 9, COLORS.cream, 600, "left", '"DM Mono", Consolas, monospace');
+    text("A / D  − / +", 930, 540, 10, COLORS.muted, 700, "center", '"DM Mono", Consolas, monospace');
+  };
+
+  const drawTutorialRedline = (time) => {
+    const rpm = 112 + ((Math.sin(time * 1.6) + 1) / 2) * 77;
+    const examples = [
+      { x: 810, rpm: 112, label: "SAFE RPM", color: "#9bc58e" },
+      { x: 1020, rpm, label: rpm > 155 ? "DANGER RPM" : "APPROACHING", color: rpm > 155 ? COLORS.red : COLORS.amber }
+    ];
+    examples.forEach((example) => {
+      roundedRect(example.x - 75, 265, 150, 203, 9, "#211810", "rgba(220, 163, 83, .25)");
+      const sample = { x: example.x, y: 337, radius: 48, rotation: time, rpm: example.rpm, redline: 175, label: "" };
+      drawWheel(sample);
+      text(example.label, example.x, 473, 10, example.color, 800, "center", '"DM Mono", Consolas, monospace');
+      text(`${Math.round(example.rpm)} / 175 RPM`, example.x, 494, 9, COLORS.muted, 600, "center", '"DM Mono", Consolas, monospace');
+    });
+    const pulse = .65 + Math.sin(time * 5) * .25;
+    ctx.fillStyle = `rgba(237, 101, 81, ${pulse})`;
+    ctx.beginPath(); ctx.arc(1020, 248, 8, 0, TAU); ctx.fill();
+    text("REDLINE", 1020, 230, 9, COLORS.red, 800, "center", '"DM Mono", Consolas, monospace');
+  };
+
+  const drawTutorialWater = (time) => {
+    roundedRect(776, 247, 315, 270, 10, "#201810", "rgba(220, 163, 83, .3)");
+    for (let x = 792; x < 1080; x += 38) {
+      ctx.strokeStyle = "rgba(219, 167, 92, .18)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, 270); ctx.lineTo(x + 13, 332 + Math.sin(x) * 8); ctx.stroke();
+    }
+    roundedRect(835, 334, 198, 83, 8, "#2a1c12", "#805529");
+    text("LOWER CONTROL", 934, 354, 9, COLORS.muted, 700, "center", '"DM Mono", Consolas, monospace');
+    ctx.fillStyle = "#d99b47";
+    ctx.beginPath(); ctx.arc(866, 387, 12, 0, TAU); ctx.fill();
+    ctx.strokeStyle = "#ffda99"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(866, 387); ctx.lineTo(881, 369); ctx.stroke();
+    const surface = 483 - (Math.sin(time * .65) + 1) * 54;
+    const water = ctx.createLinearGradient(0, surface, 0, 516);
+    water.addColorStop(0, "rgba(92, 192, 193, .72)");
+    water.addColorStop(1, "rgba(38, 104, 119, .9)");
+    ctx.fillStyle = water;
+    ctx.beginPath();
+    ctx.moveTo(778, surface);
+    for (let x = 778; x <= 1090; x += 12) ctx.lineTo(x, surface + Math.sin(x * .05 + time * 2) * 3);
+    ctx.lineTo(1090, 516); ctx.lineTo(778, 516); ctx.closePath(); ctx.fill();
+    text("TIDE RISES EVERY 10 SECONDS", 934, 278, 9, COLORS.cyan, 700, "center", '"DM Mono", Consolas, monospace');
+    if (surface < 420) text("LEVER SUBMERGED", 934, 438, 9, COLORS.cyan, 800, "center", '"DM Mono", Consolas, monospace');
+  };
+
+  const drawTutorialResin = (time) => {
+    roundedRect(776, 247, 315, 270, 10, "#201810", "rgba(220, 163, 83, .3)");
+    ctx.fillStyle = "#2a1d13";
+    ctx.beginPath(); ctx.moveTo(777, 248); ctx.lineTo(1090, 248); ctx.lineTo(1090, 276); ctx.quadraticCurveTo(935, 305, 777, 276); ctx.closePath(); ctx.fill();
+    const dripY = 280 + ((time * 95) % 147);
+    ctx.shadowColor = COLORS.amber;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = COLORS.amberBright;
+    ctx.beginPath(); ctx.ellipse(934, dripY, 8, 13, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(930, dripY - 5); ctx.lineTo(934, dripY - 25); ctx.lineTo(938, dripY - 5); ctx.fill();
+    ctx.shadowBlur = 0;
+    roundedRect(834, 425, 200, 61, 8, "#362519", "#bb7931");
+    ctx.fillStyle = "#9c652c";
+    ctx.beginPath(); ctx.ellipse(933, 417, 55, 13, 0, 0, TAU); ctx.fill();
+    text("GOVERNOR", 934, 448, 9, COLORS.cream, 700, "center", '"DM Mono", Consolas, monospace');
+    text("RESIN LOCK · 3s", 934, 469, 9, COLORS.amberBright, 700, "center", '"DM Mono", Consolas, monospace');
+    text("ONE CONTROL LOCKED · OTHERS AVAILABLE", 934, 510, 8, COLORS.muted, 700, "center", '"DM Mono", Consolas, monospace');
+  };
+
+  const drawTutorialControls = () => {
+    const leftX = 155;
+    const top = 255;
+    const keys = [
+      ["A / LEFT ARROW", "Decrease selected shaft speed"],
+      ["D / RIGHT ARROW", "Increase selected shaft speed"],
+      ["W / UP ARROW", "Select next governor"],
+      ["S / DOWN ARROW", "Select previous governor"],
+      ["SPACE", "Activate selected governor"],
+      ["P", "Pause or resume the game"],
+      ["R", "Restart the current level"]
+    ];
+    roundedRect(leftX, 230, 575, 310, 10, "#201810", "rgba(220, 163, 83, .3)");
+    roundedRect(765, 230, 360, 310, 10, "#201810", "rgba(220, 163, 83, .3)");
+    text("KEYBOARD", leftX + 22, 252, 9, COLORS.amber, 800, "left", '"DM Mono", Consolas, monospace');
+    text("MOUSE", 789, 252, 9, COLORS.amber, 800, "left", '"DM Mono", Consolas, monospace');
+    keys.forEach((item, index) => {
+      const col = index < 4 ? 0 : 1;
+      const row = col === 0 ? index : index - 4;
+      const x = leftX + 18 + col * 280;
+      const y = top + row * 64;
+      roundedRect(x, y, 258, 52, 6, "#2b2017", "rgba(225, 164, 77, .18)");
+      text(item[0], x + 12, y + 16, 8, COLORS.amberBright, 700, "left", '"DM Mono", Consolas, monospace');
+      text(item[1], x + 12, y + 36, 9, COLORS.cream, 500, "left");
+    });
+    const mouse = [
+      ["CLICK A GOVERNOR", "Select that governor."],
+      ["CLICK ITS LEVER", "Engage or release the control."],
+      ["CLICK PAUSE", "Pause or resume the game."]
+    ];
+    mouse.forEach((item, index) => {
+      const y = 273 + index * 75;
+      roundedRect(787, y, 316, 62, 6, "#2b2017", "rgba(225, 164, 77, .18)");
+      text(item[0], 801, y + 18, 8, COLORS.amberBright, 700, "left", '"DM Mono", Consolas, monospace');
+      drawTutorialParagraphs([item[1]], 801, y + 34, 285);
+    });
+  };
+
+  const drawTutorialReady = (time) => {
+    drawTutorialParagraphs(TUTORIAL_PAGES[7].paragraphs, 160, 247, 480);
+    roundedRect(752, 231, 357, 91, 8, "#261b12", "rgba(225, 164, 77, .35)");
+    text("LEVEL 1 — AMBER INTRODUCTION", 774, 259, 11, COLORS.amberBright, 800, "left", '"DM Mono", Consolas, monospace');
+    text("Learn the basic mechanics.", 774, 291, 11, COLORS.muted, 500);
+    roundedRect(752, 337, 357, 91, 8, "#261b12", "rgba(225, 164, 77, .35)");
+    text("LEVEL 2 — FLOODED AMBER CAVERN", 774, 365, 10, COLORS.cyan, 800, "left", '"DM Mono", Consolas, monospace');
+    text("Master the advanced multi-node machinery.", 774, 397, 10, COLORS.muted, 500);
+    drawTutorialWheel(1068, 495, 24, time * 1.3, 118, 175, "");
+  };
+
+  const drawTutorial = (time) => {
+    hitAreas = [];
+    drawBackground(time);
+    roundedRect(105, 66, 1070, 588, 14, "rgba(25, 19, 14, .97)", "rgba(229, 169, 85, .46)");
+    text("FIELD GUIDE  /  AMBER CAVERN", 155, 99, 9, COLORS.amber, 800, "left", '"DM Mono", Consolas, monospace');
+    text(`${tutorialPage + 1} / ${TUTORIAL_PAGES.length}`, 1125, 99, 10, COLORS.cream, 700, "right", '"DM Mono", Consolas, monospace');
+    roundedRect(155, 119, 970, 3, 1, "rgba(230, 160, 62, .15)");
+    roundedRect(155, 119, 970 * ((tutorialPage + 1) / TUTORIAL_PAGES.length), 3, 1, COLORS.amber);
+
+    const page = TUTORIAL_PAGES[tutorialPage];
+    text(page.title, 155, 166, tutorialPage === 0 ? 25 : 24, COLORS.cream, 800);
+
+    if (page.scene === "controls") {
+      drawTutorialControls();
+    } else if (page.scene === "ready") {
+      drawTutorialReady(time);
+    } else {
+      drawTutorialParagraphs(page.paragraphs, 160, 224, 525);
+      roundedRect(748, 209, 370, 353, 10, "rgba(29, 21, 14, .78)", "rgba(222, 164, 85, .28)");
+      if (page.scene === "welcome") {
+        drawTutorialMachine(time);
+        text("TWO ROTORS · ONE CONNECTED SYSTEM", 933, 536, 8, COLORS.muted, 700, "center", '"DM Mono", Consolas, monospace');
+      } else if (page.scene === "flywheels") {
+        drawTutorialMachine(time, true);
+        text("A SHAFT LINKS THEIR SPEEDS", 930, 536, 9, COLORS.amberBright, 700, "center", '"DM Mono", Consolas, monospace');
+      } else if (page.scene === "governors") {
+        drawTutorialGovernor(time);
+      } else if (page.scene === "redline") {
+        drawTutorialRedline(time);
+      } else if (page.scene === "water") {
+        drawTutorialWater(time);
+      } else if (page.scene === "resin") {
+        drawTutorialResin(time);
+      }
+    }
+
+    roundedRect(155, 583, 970, 1, 0, "rgba(225, 164, 77, .22)");
+    drawButton("MAIN MENU", 155, 599, 150, 38, () => { state = "menu"; }, false);
+    if (tutorialPage > 0) {
+      drawButton("PREVIOUS", 790, 599, 128, 38, () => { tutorialPage--; }, false);
+    }
+    if (tutorialPage === TUTORIAL_PAGES.length - 1) {
+      drawButton("START LEVEL 1", 932, 596, 193, 44, () => makeLevel(1), true);
+    } else {
+      drawButton("NEXT", 952, 599, 173, 38, () => { tutorialPage++; }, true);
+    }
+  };
+
   const overlay = (title, subtitle, drawActions) => {
     ctx.fillStyle = "rgba(11, 9, 7, .78)";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -554,12 +881,12 @@
     text("AMBER TACHOMETER", 640, 204, 38, COLORS.cream, 800, "center");
     text("GOVERN THE SHAFT. OUTLAST THE TIDE.", 640, 250, 11, COLORS.amber, 700, "center", '"DM Mono", Consolas, monospace');
     text("A two-stage cavern engineering puzzle", 640, 286, 13, COLORS.muted, 500, "center");
-    drawButton("BEGIN LEVEL 01", 505, 346, 270, 49, () => makeLevel(1), true);
-    text("Two linked flywheels · learn to set and engage each governor", 640, 420, 10, COLORS.muted, 500, "center");
-    text("A / D  SET RPM     W / S  SELECT     SPACE  ENGAGE     P  PAUSE", 640, 465, 9, COLORS.cream, 500, "center", '"DM Mono", Consolas, monospace');
-    text("Keep every flywheel below its redline until the stability timer runs out.", 640, 492, 9, COLORS.dim, 500, "center");
-    text("LEVEL 02 ADDS A RISING TIDE, SUBMERGED LEVERS & TIMED RESIN DRIPS", 640, 550, 8, "#b18b5d", 700, "center", '"DM Mono", Consolas, monospace');
-    text("CLICK A GOVERNOR TO SELECT · CLICK AGAIN TO ENGAGE / RELEASE", 640, 580, 8, COLORS.dim, 500, "center", '"DM Mono", Consolas, monospace');
+    text("Keep coupled flywheels below their redlines through two amber-cavern levels.", 640, 310, 10, COLORS.muted, 500, "center");
+    drawButton("PLAY GAME", 495, 344, 290, 48, openTutorial, true);
+    drawButton("HOW TO PLAY", 495, 406, 290, 42, openTutorial, false);
+    text("A / D  SET RPM     W / S  SELECT     SPACE  ENGAGE     P  PAUSE", 640, 483, 9, COLORS.cream, 500, "center", '"DM Mono", Consolas, monospace');
+    text("LEVEL 02 ADDS RISING WATER, SUBMERGED LEVERS & RESIN DRIPS", 640, 532, 8, "#b18b5d", 700, "center", '"DM Mono", Consolas, monospace');
+    text("CLICK A GOVERNOR TO SELECT · CLICK ITS LEVER TO ENGAGE / RELEASE", 640, 560, 8, COLORS.dim, 500, "center", '"DM Mono", Consolas, monospace');
   };
 
   const drawPaused = () => {
@@ -595,6 +922,7 @@
 
   const render = (time) => {
     if (state === "menu") drawMenu();
+    else if (state === "tutorial") drawTutorial(tutorialTime);
     else {
       drawGame(time);
       if (state === "paused") drawPaused();
@@ -609,6 +937,8 @@
     if (state === "playing") {
       updatePhysics(dt);
       updateParticles(dt);
+    } else if (state === "tutorial") {
+      tutorialTime += dt;
     } else if (state === "menu") {
       totalTime += dt;
       updateParticles(dt);
@@ -643,6 +973,11 @@
 
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
+    if (state === "tutorial") {
+      if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
+      if (key === "escape") state = "menu";
+      return;
+    }
     if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(key)) event.preventDefault();
     if (key === "p" && (state === "playing" || state === "paused")) {
       state = state === "paused" ? "playing" : "paused";
@@ -655,8 +990,8 @@
     if (state !== "playing") return;
     if (key === "a" || key === "arrowleft") adjustGovernor(-5);
     if (key === "d" || key === "arrowright") adjustGovernor(5);
-    if (key === "w" || key === "arrowup") selectedGovernor = (selectedGovernor + governors.length - 1) % governors.length;
-    if (key === "s" || key === "arrowdown") selectedGovernor = (selectedGovernor + 1) % governors.length;
+    if (key === "w" || key === "arrowup") selectedGovernor = (selectedGovernor + 1) % governors.length;
+    if (key === "s" || key === "arrowdown") selectedGovernor = (selectedGovernor + governors.length - 1) % governors.length;
     if (key === " ") toggleGovernor(selectedGovernor);
   });
 
